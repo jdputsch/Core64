@@ -4,6 +4,15 @@
   #include "WProgram.h"
 #endif
 
+// Configuration flags - set to 0 to disable core functionality
+#define ENABLE_CORE_SETUP 1          // Only enable CoreSetup initialization
+#define ENABLE_CORE_SENSING 1        // Disable magnetic stylus sensing
+#define ENABLE_CORE_MATRIX_DRIVING 1 // Disable core matrix read/write operations
+#define ENABLE_MODE_SPECIAL_TEST_ONE_CORE 1 // Disable special (oscilloscope) test mode for one core
+#define ENABLE_MODE_CORE_TEST_ONE 1 /// Disable core test mode for one core
+#define ENABLE_MODE_CORE_TEST_MANY 1 // Disable core test mode for many cores
+#define ENABLE_MODE_HALL_TEST 1 // Disable hall test mode
+
 #include "Mode_Manager.h"
 
 #include <stdint.h>
@@ -93,7 +102,7 @@
        "MANUFACTURING SUB-MENU",
         "MFG / EEPROM FACTORY WRITE",
         "MFG / END OF LIST",
-       "THE MODE AT THE END OF TIME" 
+       "THE MODE AT THE END OF TIME"
   };
   // Make sure the Enum and Array are the same size.
   // https://stackoverflow.com/questions/34669164/ensuring-array-is-filled-to-size-at-compile-time
@@ -136,16 +145,16 @@ static bool MenuTimeoutFirstTimeRun = 0;
 void TopLevelModeSetToDefault               ()  { TopLevelMode = TopLevelModeDefault; TopLevelModeSetChanged(false); TopLevelModeSetChanged(true); }
 void TopLevelModeSet          (uint16_t value)  {
   if (value < MODE_LAST) {
-  TopLevelMode = value; 
-  TopLevelModeSetChanged(false); 
-  TopLevelModeSetChanged(true); 
+  TopLevelMode = value;
+  TopLevelModeSetChanged(false);
+  TopLevelModeSetChanged(true);
   }
   else {
     TopLevelMode = MODE_LAST;
   }
 }
 void TopLevelModeSetInc                     ()  { TopLevelMode++; TopLevelModeSetChanged(false); TopLevelModeSetChanged(true); }
-void TopLevelModeSetDec                     ()  { TopLevelMode--; TopLevelModeSetChanged(false); TopLevelModeSetChanged(true); }               
+void TopLevelModeSetDec                     ()  { TopLevelMode--; TopLevelModeSetChanged(false); TopLevelModeSetChanged(true); }
 // These functions do not change modes so they don't need the serial port update.
 void TopLevelModePreviousSet  (uint16_t value)  { TopLevelModePrevious = value; }
 void TopLevelModeDefaultSet   (uint16_t value)  { TopLevelModeDefault = value; }
@@ -156,12 +165,12 @@ uint16_t TopLevelModeGet                    ()  { return (TopLevelMode); }
 void    CoreToStartTestSet (uint8_t value) {
   if (LogicBoardTypeGet()==eLBT_CORE16_PICO)    { if (value > 15) { value = 15; } }
   else                                          { if (value > 63) { value = 63; } }
-  coreToStartTest = value;  
+  coreToStartTest = value;
 }
 uint8_t CoreToStartTestGet              () {
   if (LogicBoardTypeGet()==eLBT_CORE16_PICO)    { if (coreToStartTest > 15) { coreToStartTest = 15; } }
   else                                          { if (coreToStartTest > 63) { coreToStartTest = 63; } }
-  return (coreToStartTest); 
+  return (coreToStartTest);
   }
 void    CoreToEndTestSet   (uint8_t value) {
   if (LogicBoardTypeGet()==eLBT_CORE16_PICO)    { if (value > 15) { value = 15; } }
@@ -196,9 +205,9 @@ void TopLevelModeSetChanged (bool value) {          // Flag that a mode change h
   TopLevelModeChanged = value;
 }
 
-bool TopLevelModeChangedGet () {  
+bool TopLevelModeChangedGet () {
   if (TopLevelModeChanged == true) {
-    TopLevelModeSetChanged (false); 
+    TopLevelModeSetChanged (false);
     return (true);
     }
     else {
@@ -226,7 +235,7 @@ void TopLevelModeManagerCheckButtons () {
   // These three may be disabled within a mode for special use in that mode. Otherwise, they can function globally as:
   // + goes to the next mode in a sub-menu sequence.
   // - goes to the next mode in a sub-menu sequence.
-  // S jumps to Settings Sub-Menu. 
+  // S jumps to Settings Sub-Menu.
 
   if (StreamTopLevelModeEnable) {
     Serial.print(TopLevelModeGet());
@@ -248,8 +257,8 @@ void TopLevelModeManagerCheckButtons () {
         TopLevelModeSet(MODE_DGAUSS_MENU);
       }
       else {                                                    // Exit DGAUSS menu
-        if (TopLevelModePreviousGet() == MODE_DGAUSS_MENU) {    // In this case, if previous was already the DGAUSS menu, 
-          TopLevelModeSet(TopLevelModeDefault);                 // just go to default demo mode. 
+        if (TopLevelModePreviousGet() == MODE_DGAUSS_MENU) {    // In this case, if previous was already the DGAUSS menu,
+          TopLevelModeSet(TopLevelModeDefault);                 // just go to default demo mode.
         }
         else {
           uint32_t temporary = TopLevelModePreviousGet();       // Otherwise, go the previous mode, after storing it temporarily.
@@ -397,7 +406,7 @@ void TopLevelModeManagerRun() {
         if (LogicBoardTypeGet() >= 4) {
           Serial.println("  Automatically going to MODE_MANUFACTURING_EEPROM_FACTORY_WRITE.");
           TopLevelModeSet(MODE_MANUFACTURING_EEPROM_FACTORY_WRITE);
-          break;     
+          break;
         }
       }
       else {
@@ -446,7 +455,9 @@ void TopLevelModeManagerRun() {
       // TODO: brightness default set from EEPROM
       OLEDScreenUpdate();
       SDInfo();
+#if ENABLE_CORE_SETUP
       CoreSetup();
+#endif
       #if defined  MCU_TYPE_MK20DX256_TEENSY_32
         AmbientLightSetup();
         Neon_Pixel_Array_Init();
@@ -477,13 +488,7 @@ void TopLevelModeManagerRun() {
         TopLevelModeSet(TopLevelModeDefault);
         delay(DebugDelayBetweenStartUpStates);
       }
-      if (LogicBoardTypeGet() == 3) {
-        if (EEPROMExtReadSerialNumber() >= 300056 ) {
-          handleInfo("");
-          Serial.println("  Automatically going to MODE_CORE_TEST_MANY.");
-          TopLevelModeSet(MODE_CORE_TEST_MANY);
-        }
-      }
+      TopLevelModeSet(MODE_DEMO_SCROLLING_TEXT);
       break;
 
 // *************************************************************************************************************************************************** //
@@ -532,7 +537,7 @@ void TopLevelModeManagerRun() {
         #if defined  MCU_TYPE_MK20DX256_TEENSY_32
           display.println(F(" (Teensy)"));
         #elif defined MCU_TYPE_RP2040
-          display.println(F(" (Pico)"));    
+          display.println(F(" (Pico)"));
         #endif
         display.print(F("FWV: "));
         display.print(FirmwareVersionMajor);
@@ -545,7 +550,8 @@ void TopLevelModeManagerRun() {
         OLED_Display_Stability_Work_Around();
       }
       if (MenuTimeOutCheck(30000)) { TopLevelModeSetToDefault(); }
-  
+
+#if ENABLE_CORE_SENSING
       Core_Mem_Scan_For_Magnet();
       // Was the D (demos) touched with magnetic stylus?
       if(LogicBoardTypeGet()==eLBT_CORE16_PICO) {
@@ -554,7 +560,7 @@ void TopLevelModeManagerRun() {
         dgaussMenuYStart = 0;
         dgaussMenuYEnd   = 1;
       }
-      else { 
+      else {
         dgaussMenuXStart = 0;
         dgaussMenuXEnd   = 1;
         dgaussMenuYStart = 0;
@@ -562,14 +568,14 @@ void TopLevelModeManagerRun() {
       }
       for (y=dgaussMenuYStart; y<=dgaussMenuYEnd; y++) {
         for (x=dgaussMenuXStart; x<=dgaussMenuXEnd; x++) {
-          if ( (CoreArrayMemory [y][x]) || (CoreArrayMemory [7][5]) ) { 
+          if ( (CoreArrayMemory [y][x]) || (CoreArrayMemory [7][5]) ) {
             Serial.println();
-            Serial.println("  Demo sub-menu selected.");   
+            Serial.println("  Demo sub-menu selected.");
             TopLevelModePreviousSet (TopLevelModeGet());
             TopLevelModeSet (MODE_DEMO_SUB_MENU);
           }
         }
-      }     
+      }
       // Was G (games) touched with magnetic stylus?
       if(LogicBoardTypeGet()==eLBT_CORE16_PICO) {
         dgaussMenuXStart = 1;
@@ -577,7 +583,7 @@ void TopLevelModeManagerRun() {
         dgaussMenuYStart = 0;
         dgaussMenuYEnd   = 1;
       }
-      else { 
+      else {
         dgaussMenuXStart = 2;
         dgaussMenuXEnd   = 4;
         dgaussMenuYStart = 0;
@@ -585,9 +591,9 @@ void TopLevelModeManagerRun() {
       }
       for (y=dgaussMenuYStart; y<=dgaussMenuYEnd; y++) {
         for (x=dgaussMenuXStart; x<=dgaussMenuXEnd; x++) {
-          if (CoreArrayMemory [y][x]) { 
+          if (CoreArrayMemory [y][x]) {
             Serial.println();
-            Serial.println("  Game sub-menu selected.");   
+            Serial.println("  Game sub-menu selected.");
             TopLevelModePreviousSet (TopLevelModeGet());
             TopLevelModeSet (MODE_GAME_SUB_MENU);
           }
@@ -600,7 +606,7 @@ void TopLevelModeManagerRun() {
         dgaussMenuYStart = 0;
         dgaussMenuYEnd   = 1;
       }
-      else { 
+      else {
         dgaussMenuXStart = 5;
         dgaussMenuXEnd   = 7;
         dgaussMenuYStart = 0;
@@ -608,9 +614,9 @@ void TopLevelModeManagerRun() {
       }
       for (y=dgaussMenuYStart; y<=dgaussMenuYEnd; y++) {
         for (x=dgaussMenuXStart; x<=dgaussMenuXEnd; x++) {
-          if (CoreArrayMemory [y][x]) { 
+          if (CoreArrayMemory [y][x]) {
             Serial.println();
-            Serial.println("  Application sub-menu selected.");   
+            Serial.println("  Application sub-menu selected.");
             TopLevelModePreviousSet (TopLevelModeGet());
             TopLevelModeSet (MODE_APP_SUB_MENU);
           }
@@ -623,7 +629,7 @@ void TopLevelModeManagerRun() {
         dgaussMenuYStart = 2;
         dgaussMenuYEnd   = 3;
       }
-      else { 
+      else {
         dgaussMenuXStart = 0;
         dgaussMenuXEnd   = 3;
         dgaussMenuYStart = 5;
@@ -631,9 +637,9 @@ void TopLevelModeManagerRun() {
       }
       for (y=dgaussMenuYStart; y<=dgaussMenuYEnd; y++) {
         for (x=dgaussMenuXStart; x<=dgaussMenuXEnd; x++) {
-          if (CoreArrayMemory [y][x]) { 
+          if (CoreArrayMemory [y][x]) {
             Serial.println();
-            Serial.println("  Utilities sub-menu selected.");   
+            Serial.println("  Utilities sub-menu selected.");
             TopLevelModePreviousSet (TopLevelModeGet());
             TopLevelModeSet (MODE_UTIL_SUB_MENU);
           }
@@ -646,7 +652,7 @@ void TopLevelModeManagerRun() {
         dgaussMenuYStart = 2;
         dgaussMenuYEnd   = 3;
       }
-      else { 
+      else {
         dgaussMenuXStart = 3;
         dgaussMenuXEnd   = 4;
         dgaussMenuYStart = 5;
@@ -654,9 +660,9 @@ void TopLevelModeManagerRun() {
       }
       for (y=dgaussMenuYStart; y<=dgaussMenuYEnd; y++) {
         for (x=dgaussMenuXStart; x<=dgaussMenuXEnd; x++) {
-          if ( (CoreArrayMemory [y][x]) || (CoreArrayMemory [5][5]) ) { 
+          if ( (CoreArrayMemory [y][x]) || (CoreArrayMemory [5][5]) ) {
             Serial.println();
-            Serial.println("  Special sub-menu selected.");   
+            Serial.println("  Special sub-menu selected.");
             TopLevelModePreviousSet (TopLevelModeGet());
             TopLevelModeSet (MODE_SPECIAL_SUB_MENU);
             TopLevelModeSetChanged(true);
@@ -670,7 +676,7 @@ void TopLevelModeManagerRun() {
         dgaussMenuYStart = 2;
         dgaussMenuYEnd   = 3;
       }
-      else { 
+      else {
         dgaussMenuXStart = 6;
         dgaussMenuXEnd   = 7;
         dgaussMenuYStart = 5;
@@ -678,18 +684,20 @@ void TopLevelModeManagerRun() {
       }
       for (y=dgaussMenuYStart; y<=dgaussMenuYEnd; y++) {
         for (x=dgaussMenuXStart; x<=dgaussMenuXEnd; x++) {
-          if ( (CoreArrayMemory [y][x]) || (CoreArrayMemory [7][5]) ) { 
+          if ( (CoreArrayMemory [y][x]) || (CoreArrayMemory [7][5]) ) {
             Serial.println();
-            Serial.println("  Settings sub-menu selected.");   
+            Serial.println("  Settings sub-menu selected.");
             TopLevelModePreviousSet (TopLevelModeGet());
             TopLevelModeSet (MODE_SETTINGS_SUB_MENU);
           }
         }
       }
-
+#else
+      // Optional: Add message that touch sensing is disabled
+      Serial.println("  Core sensing disabled - use buttons or serial commands");
+#endif
       //OLEDTopLevelModeSet(TopLevelModeGet());
       //OLEDScreenUpdate();
-
       break;
 
 // *************************************************************************************************************************************************** //
@@ -727,7 +735,14 @@ void TopLevelModeManagerRun() {
 // ***************************************************** SPECIAL ************************************************************************************* //
 // *************************************************************************************************************************************************** //
   case MODE_SPECIAL_SUB_MENU:                   SpecialSubMenu();                         break;
-  case MODE_SPECIAL_TEST_ONE_CORE:              SpecialTestOneCore();                     break; // toggle upper left core to test with oscilloscope
+  case MODE_SPECIAL_TEST_ONE_CORE:
+#if ENABLE_MODE_SPECIAL_TEST_ONE_CORE
+      // toggle upper left core to test with oscilloscope
+      SpecialTestOneCore();
+#else
+      Serial.println("  Special Test One Core testing disabled.");
+#endif
+      break;
 
       case MODE_SPECIAL_GLAMOR_SHOT: // Static image display, no timeout.
         OLEDTopLevelModeSet(TopLevelModeGet());
@@ -753,7 +768,7 @@ void TopLevelModeManagerRun() {
         LED_Array_Test_Pixel_String();
         break;
 
-      case MODE_TEST_EEPROM: // 
+      case MODE_TEST_EEPROM: //
         OLEDTopLevelModeSet(TopLevelModeGet());
         OLEDScreenUpdate();
         // value = EEPROM_Hardware_Version_Read(a);  // Teensy internal emulated EEPROM
@@ -768,15 +783,16 @@ void TopLevelModeManagerRun() {
           Eeprom_Byte_Mem_Address = 0;
         }
         break;
-        
+
       case MODE_LED_TEST_ALL_COLOR: // FastLED Demo of all color
         OLEDTopLevelModeSet(TopLevelModeGet());
         OLEDScreenUpdate();
         TopLevelThreeSoftButtonGlobalEnableSet (true);
         LED_Array_Test_Rainbow_Demo();
         break;
-        
+
       case MODE_CORE_TOGGLE_BITS_WITH_3V3_READ:     // Just toggle a single bit on and off. Or just pulse on.
+#if ENABLE_CORE_MATRIX_DRIVING
         {
           OLEDTopLevelModeSet(TopLevelModeGet());
           OLEDScreenUpdate();
@@ -789,7 +805,7 @@ void TopLevelModeManagerRun() {
           LED_Array_Monochrome_Set_Color(50,255,255);
           coreToStartTest = CoreToStartTestGet();
           coreToEndTest = CoreToEndTestGet();
-//        #if defined  MCU_TYPE_MK20DX256_TEENSY_32        
+//        #if defined  MCU_TYPE_MK20DX256_TEENSY_32
 
           Serial.println();
           for (uint8_t bit = coreToStartTest; bit<=coreToEndTest; bit++)
@@ -865,8 +881,14 @@ void TopLevelModeManagerRun() {
         TopLevelModeSet(MODE_DEMO_SCROLLING_TEXT);
         break;
         }
+#else
+        Serial.println("  Core matrix driving disabled.");
+        TopLevelModeSet(MODE_DEMO_SCROLLING_TEXT);
+        break;
+#endif
 
       case MODE_CORE_TEST_ONE:
+#if ENABLE_MODE_CORE_TEST_ONE
         {
           OLEDTopLevelModeSet(TopLevelModeGet());
           OLEDScreenUpdate();
@@ -882,8 +904,8 @@ void TopLevelModeManagerRun() {
               Neon_Pixel_Array_String_Write(coreToStartTest, 1);
             #endif
             }
-          else { 
-            LED_Array_String_Write(coreToStartTest, 0); 
+        else {
+          LED_Array_String_Write(coreToStartTest, 0);
             #ifdef NEON_PIXEL_ARRAY
               Neon_Pixel_Array_String_Write(coreToStartTest, 0);
             #endif
@@ -895,8 +917,13 @@ void TopLevelModeManagerRun() {
           delay(100);  // This delay makes it easier to trigger on the first debug pulse consistently.
           break;
         }
+#else
+        Serial.println("  Core test one mode disabled.");
+        break;
+#endif
 
       case MODE_CORE_TEST_MANY:
+#if ENABLE_MODE_CORE_TEST_MANY
         {
           OLEDTopLevelModeSet(TopLevelModeGet());
           OLEDScreenUpdate();
@@ -907,7 +934,7 @@ void TopLevelModeManagerRun() {
             if (coreToStartTest > 15) { coreToStartTest = 15; }
             if (coreToEndTest > 15) { coreToEndTest = 15; }
           }
-          #if defined  MCU_TYPE_MK20DX256_TEENSY_32     
+          #if defined  MCU_TYPE_MK20DX256_TEENSY_32
             if (TopLevelModeChangedGet()) {LED_Array_Memory_Clear();}
             for (uint8_t bit = coreToStartTest; bit<=(coreToEndTest); bit++)
               {
@@ -942,8 +969,13 @@ void TopLevelModeManagerRun() {
           #endif
           break;
         }
+#else
+        Serial.println("  Core test many mode disabled.");
+        break;
+#endif
 
     case MODE_HALL_TEST:
+#if ENABLE_MODE_HALL_TEST
       {
         OLEDTopLevelModeSet(TopLevelModeGet());
         OLEDScreenUpdate();
@@ -957,7 +989,7 @@ void TopLevelModeManagerRun() {
           if(Button3HoldTime) { LED_Array_String_Write(14,1); Serial.println(Button3HoldTime); }
           if(Button4HoldTime) { LED_Array_String_Write(15,1); Serial.println(Button4HoldTime); }
         }
-        else { 
+        else {
           if(Button1HoldTime) { LED_Array_String_Write(56,1); Serial.println(Button1HoldTime); }
           if(Button2HoldTime) { LED_Array_String_Write(58,1); Serial.println(Button2HoldTime); }
           if(Button3HoldTime) { LED_Array_String_Write(60,1); Serial.println(Button3HoldTime); }
@@ -970,6 +1002,10 @@ void TopLevelModeManagerRun() {
         LED_Array_String_Display();
         break;
       }
+#else
+      Serial.println("  Core hall test mode disabled.");
+      break;
+#endif
 
     case MODE_LED_TEST_ALL_RGB: // Cycle through Red, Green, Blue, to ensure all LEDs are functioning.
       {
@@ -1017,7 +1053,7 @@ void TopLevelModeManagerRun() {
         Serial.println("      253 = Not implemented for Core64 Vx.5.x.");
         Serial.println("      254 = Not implemented for Core64c.");
         Serial.println("      255 = Unhandled exception");
-        Serial.println("  Hard rebooting to return all IO to default states. 8 seconds to go...");      
+        Serial.println("  Hard rebooting to return all IO to default states. 8 seconds to go...");
         delay(5000);
         TopLevelModeSet(MODE_SPECIAL_HARD_REBOOT);
         break;
@@ -1031,7 +1067,7 @@ void TopLevelModeManagerRun() {
         LED_Array_Matrix_Mono_Display();
         LED_Array_Monochrome_Set_Color(125,255,255);
         Serial.println();
-        Serial.println("  Hard rebooting in 3 seconds.");      
+        Serial.println("  Hard rebooting in 3 seconds.");
         delay(3000);
         handleReboot(" ");
         break;
@@ -1055,7 +1091,7 @@ void TopLevelModeManagerRun() {
         if (TopLevelModeChangedGet()) {
           MenuTimeOutCheckReset();
           Serial.println();
-          Serial.println("  Entered MODE_MANUFACTURING_MENU.");   
+          Serial.println("  Entered MODE_MANUFACTURING_MENU.");
           Serial.println("  Nothing to see yet.");
           Serial.print(PROMPT);
           TopLevelThreeSoftButtonGlobalEnableSet(true);
@@ -1071,11 +1107,11 @@ void TopLevelModeManagerRun() {
       {
         OLEDTopLevelModeSet(TopLevelModeGet());
         OLEDScreenUpdate();
-        
+
         if (TopLevelModeChangedGet()) {
           MenuTimeOutCheckReset();
           Serial.println();
-          Serial.println("  Entered MODE_MANUFACTURING_EEPROM_FACTORY_WRITE.");   
+          Serial.println("  Entered MODE_MANUFACTURING_EEPROM_FACTORY_WRITE.");
             #if defined FACTORY_RESET_CORE64C_PICO_ENABLE
               Serial.println("  Ready to write factory defaults for Core64c.");
               Serial.println("  Use 's' command to set last three digits of 100xxx serial number. Examples: s 6<ENTER> or s 105<ENTER>");
@@ -1104,7 +1140,7 @@ void TopLevelModeManagerRun() {
             #if defined FACTORY_RESET_CORE64C_PICO_ENABLE
               Serial.println("  Writing Core64c serial number.");
               EEPROMExtWriteSerialNumber(100000 + EEPROMExtGetLastThree());
-              Serial.println("  Writing Core64c defaults and verifying read back.");            
+              Serial.println("  Writing Core64c defaults and verifying read back.");
               EEPROMExtWriteFactoryDefaults();
             #elif defined FACTORY_RESET_CORE64_PICO_ENABLE
               Serial.println("  Writing Core64 serial number.");
@@ -1123,7 +1159,7 @@ void TopLevelModeManagerRun() {
             handleReboot("");
             // TopLevelModeSet(MODE_START_POWER_ON);
           }
-                  
+
           /*
             string 4x128 bytes BoardIDEEPROMDataRawSerialIncoming
             bool               BoardIDEEPROMDataRawSerialIncomingFull
@@ -1134,11 +1170,11 @@ void TopLevelModeManagerRun() {
           */
           // Receive serial input and file it into a circular buffer 4x128 Bytes, waiting for termination with CR.
           // Example: 1,2,3,4,5,...,255
-          
+
           // Do not include CR in the buffer. The CR is a terminating sequence indicator.
-          
+
           // Parse Buffer at commas into a 1 BYTE x 256 array BoardIDEEPROMIncomingData
-          
+
           // Test 'checksum' XOR Bytes at Byte 31 and 63.
 
           // Fail, reject and try again.
@@ -1148,7 +1184,7 @@ void TopLevelModeManagerRun() {
         if (MenuTimeOutCheck(3000)) { TopLevelModeSetToDefault(); }
         TopLevelModeManagerCheckButtons();
         break;
-      } 
+      }
 
     case MODE_MANUFACTURING_END_OF_LIST: {TopLevelModeSet(MODE_MANUFACTURING_MENU);      break;}
 
@@ -1162,8 +1198,8 @@ void TopLevelModeManagerRun() {
       LED_Array_Matrix_Mono_Display();
       LED_Array_Monochrome_Set_Color(125,255,255);
       Serial.println();
-      Serial.println("  TopLevelMode reached the end of the mode list. Soft restart back to MODE_START_POWER_ON.");      
-      TopLevelModeSetToDefault();   
+      Serial.println("  TopLevelMode reached the end of the mode list. Soft restart back to MODE_START_POWER_ON.");
+      TopLevelModeSetToDefault();
       break;
     }
 
@@ -1171,13 +1207,13 @@ void TopLevelModeManagerRun() {
       OLEDTopLevelModeSet(TopLevelModeGet());
       OLEDScreenUpdate();
       Serial.println();
-      Serial.print("  ");      
+      Serial.print("  ");
       Serial.print(TopLevelModeGet());
       Serial.println(" is an undefined or unimplemented TopLevelMode. Soft restart back to MODE_START_POWER_ON.");
-      TopLevelMode = MODE_START_POWER_ON;   
+      TopLevelMode = MODE_START_POWER_ON;
       break;
     }
-  
+
   } // Closure of switch(TopLevelMode)
 
 // *************************************************************************************************************************************************** //
@@ -1190,4 +1226,3 @@ void TopLevelModeManagerRun() {
 // *************************************************************************************************************************************************** //
   TopLevelModeManagerCheckButtons();
 } // Closure of TopLevelModeManagerRun ()
-
