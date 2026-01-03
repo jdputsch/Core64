@@ -488,7 +488,6 @@ void TopLevelModeManagerRun() {
         TopLevelModeSet(TopLevelModeDefault);
         delay(DebugDelayBetweenStartUpStates);
       }
-      TopLevelModeSet(MODE_DEMO_SCROLLING_TEXT);
       break;
 
 // *************************************************************************************************************************************************** //
